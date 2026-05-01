@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Font Inspector</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f2f8;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 48px 16px;
+      color: #1e1e2e;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 24px;
+      padding: 48px 44px;
+      width: 100%;
+      max-width: 680px;
+      box-shadow: 0 24px 64px rgba(0,0,0,.10);
+    }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 36px; }
+    .logo { font-size: 38px; margin-bottom: 10px; }
+    h1 {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -.5px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .subtitle { margin-top: 6px; font-size: 14px; color: #64748b; }
+
+    /* ── States ── */
+    .state { display: none; }
+    .state.active { display: block; }
+
+    /* ── Drop zone ── */
+    #dropZone {
+      border: 2.5px dashed #c7d2fe;
+      border-radius: 18px;
+      padding: 52px 24px;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      background: #f8f9ff;
+      text-align: center;
+    }
+    #dropZone:hover,
+    #dropZone.over { border-color: #6366f1; background: #eef0ff; }
+
+    .dz-icon  { font-size: 44px; margin-bottom: 14px; }
+    .dz-label { font-size: 16px; font-weight: 600; color: #374151; }
+    .dz-sub   { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+
+    #browseBtn {
+      display: inline-block;
+      margin-top: 18px;
+      padding: 10px 26px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .2s;
+    }
+    #browseBtn:hover { opacity: .85; }
+    #fileInput { display: none; }
+
+    /* ── Spinner ── */
+    #analyzingState { text-align: center; }
+    .file-chip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 28px;
+      text-align: left;
+    }
+    .chip-icon { font-size: 28px; flex-shrink: 0; }
+    .chip-name {
+      font-size: 14px; font-weight: 600; color: #1e293b;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .chip-size { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+
+    .spinner {
+      width: 48px; height: 48px;
+      border: 4px solid #e0e7ff;
+      border-top-color: #6366f1;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner-label { font-size: 15px; color: #475569; font-weight: 600; }
+    .spinner-sub   { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+
+    /* ── Results ── */
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .results-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: #1e293b;
+    }
+    .results-meta { font-size: 13px; color: #94a3b8; }
+
+    .another-btn {
+      background: none;
+      border: 1.5px solid #c7d2fe;
+      color: #6366f1;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .another-btn:hover { background: #eef0ff; }
+
+    /* ── Legend ── */
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    /* ── Font table ── */
+    .table-wrap {
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    thead th {
+      background: #f8fafc;
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    tbody tr { border-bottom: 1px solid #f1f5f9; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #fafbff; }
+    td {
+      padding: 11px 14px;
+      color: #334155;
+      vertical-align: middle;
+    }
+    td.font-name { font-weight: 600; color: #1e293b; }
+    td.font-type { color: #94a3b8; font-size: 12px; font-family: monospace; }
+    td.font-ppt  { color: #334155; }
+
+    .ppt-same  { color: #64748b; font-style: italic; }
+    .ppt-arrow { color: #94a3b8; margin: 0 4px; }
+
+    /* ── Status badges ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-available { background: #dcfce7; color: #166534; }
+    .badge-mapped    { background: #fef9c3; color: #854d0e; }
+    .badge-custom    { background: #fee2e2; color: #991b1b; }
+
+    /* ── Error ── */
+    #errorState { text-align: center; }
+    .error-icon  { font-size: 52px; margin-bottom: 12px; }
+    .error-title { font-size: 18px; font-weight: 800; color: #991b1b; }
+    .error-msg   { font-size: 13px; color: #dc2626; margin-top: 8px; line-height: 1.5; }
+    .retry-btn {
+      margin-top: 22px;
+      padding: 11px 28px;
+      border-radius: 10px;
+      border: none;
+      background: #fee2e2;
+      color: #991b1b;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .retry-btn:hover { background: #fecaca; }
+
+    /* ── Footer ── */
+    .footer { margin-top: 28px; font-size: 12px; color: #cbd5e1; text-align: center; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <div class="logo">🔍</div>
+    <h1>PDF Font Inspector</h1>
+    <p class="subtitle">Upload a PDF to see every font it uses and its PowerPoint equivalent</p>
+  </div>
+
+  <!-- ── UPLOAD ── -->
+  <div id="uploadState" class="state active">
+    <div id="dropZone">
+      <div class="dz-icon">📄</div>
+      <div class="dz-label">Drop your PDF here</div>
+      <div class="dz-sub">Up to 50 MB</div>
+      <button id="browseBtn">Browse Files</button>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf" />
+    </div>
+  </div>
+
+  <!-- ── ANALYZING ── -->
+  <div id="analyzingState" class="state">
+    <div class="file-chip">
+      <span class="chip-icon">📄</span>
+      <div>
+        <div class="chip-name" id="cFileName">file.pdf</div>
+        <div class="chip-size" id="cFileSize">—</div>
+      </div>
+    </div>
+    <div class="spinner"></div>
+    <div class="spinner-label">Scanning fonts…</div>
+    <div class="spinner-sub">Reading embedded font tables</div>
+  </div>
+
+  <!-- ── RESULTS ── -->
+  <div id="resultsState" class="state">
+    <div class="results-header">
+      <div>
+        <div class="results-title" id="resultsTitle">Fonts found</div>
+        <div class="results-meta" id="resultsMeta"></div>
+      </div>
+      <button class="another-btn" onclick="reset()">Inspect another</button>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item">
+        <span class="badge badge-available">✓ Available</span>
+        Standard Office font
+      </div>
+      <div class="legend-item">
+        <span class="badge badge-mapped">⇄ Mapped</span>
+        Known substitute used
+      </div>
+      <div class="legend-item">
+        <span class="badge badge-custom">! Custom</span>
+        Not in Office — will fallback
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>PDF Font</th>
+            <th>Type</th>
+            <th>PPT Equivalent</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="fontTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── ERROR ── -->
+  <div id="errorState" class="state">
+    <div class="error-icon">⚠️</div>
+    <div class="error-title">Analysis failed</div>
+    <div class="error-msg" id="errorMsg">An unexpected error occurred.</div>
+    <button class="retry-btn" onclick="reset()">Try again</button>
+  </div>
+
+  <div class="footer">Fonts are read directly from the PDF's embedded font tables</div>
+</div>
+
+<script>
+  const dropZone  = document.getElementById("dropZone");
+  const fileInput = document.getElementById("fileInput");
+  const browseBtn = document.getElementById("browseBtn");
+
+  // ── Drag & drop ─────────────────────────────────────────────────────────
+  dropZone.addEventListener("dragover",  e => { e.preventDefault(); dropZone.classList.add("over"); });
+  dropZone.addEventListener("dragleave", ()  => dropZone.classList.remove("over"));
+  dropZone.addEventListener("drop", e => {
+    e.preventDefault();
+    dropZone.classList.remove("over");
+    const f = e.dataTransfer.files[0];
+    if (f) validateAndAnalyze(f);
+  });
+  dropZone.addEventListener("click", e => { if (e.target !== browseBtn) fileInput.click(); });
+  browseBtn.addEventListener("click", e => { e.stopPropagation(); fileInput.click(); });
+  fileInput.addEventListener("change", () => { if (fileInput.files[0]) validateAndAnalyze(fileInput.files[0]); });
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+  function showState(id) {
+    document.querySelectorAll(".state").forEach(el => el.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+  }
+
+  function fmtSize(bytes) {
+    if (bytes < 1024)    return bytes + " B";
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / 1048576).toFixed(1) + " MB";
+  }
+
+  function reset() {
+    fileInput.value = "";
+    document.getElementById("fontTableBody").innerHTML = "";
+    showState("uploadState");
+  }
+
+  function showError(msg) {
+    document.getElementById("errorMsg").textContent = msg;
+    showState("errorState");
+  }
+
+  // ── Validate & kick off ──────────────────────────────────────────────────
+  function validateAndAnalyze(file) {
+    if (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") {
+      showError("Please select a PDF file.");
+      return;
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      showError("File exceeds the 50 MB limit.");
+      return;
+    }
+    startAnalyze(file);
+  }
+
+  async function startAnalyze(file) {
+    document.getElementById("cFileName").textContent = file.name;
+    document.getElementById("cFileSize").textContent = fmtSize(file.size);
+    showState("analyzingState");
+
+    const form = new FormData();
+    form.append("file", file);
+
+    try {
+      const res = await fetch("/analyze", { method: "POST", body: form });
+
+      if (!res.ok) {
+        let detail = "Server error.";
+        try { detail = (await res.json()).detail; } catch (_) {}
+        throw new Error(detail);
+      }
+
+      const { fonts } = await res.json();
+      renderResults(file.name, fonts);
+
+    } catch (err) {
+      showError(err.message || "An unexpected error occurred.");
+    }
+  }
+
+  // ── Render results ───────────────────────────────────────────────────────
+  function renderResults(filename, fonts) {
+    const tbody = document.getElementById("fontTableBody");
+    tbody.innerHTML = "";
+
+    const n = fonts.length;
+    document.getElementById("resultsTitle").textContent =
+      n === 0 ? "No fonts found" : `${n} font${n === 1 ? "" : "s"} found`;
+    document.getElementById("resultsMeta").textContent = filename;
+
+    if (n === 0) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td colspan="4" style="color:#94a3b8;text-align:center;padding:24px">
+        No font data detected in this PDF.
+      </td>`;
+      tbody.appendChild(tr);
+      showState("resultsState");
+      return;
+    }
+
+    fonts.forEach(f => {
+      const sameName = f.pdf === f.ppt;
+      const pptCell = sameName
+        ? `<span class="ppt-same">${f.ppt}</span>`
+        : `${f.pdf} <span class="ppt-arrow">→</span> <strong>${f.ppt}</strong>`;
+
+      const badgeClass = {
+        available: "badge-available",
+        mapped:    "badge-mapped",
+        custom:    "badge-custom",
+      }[f.status] || "badge-custom";
+
+      const badgeLabel = {
+        available: "✓ Available",
+        mapped:    "⇄ Mapped",
+        custom:    "! Custom",
+      }[f.status] || f.status;
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="font-name">${esc(f.pdf)}</td>
+        <td class="font-type">${esc(f.type)}</td>
+        <td class="font-ppt">${pptCell}</td>
+        <td><span class="badge ${badgeClass}">${badgeLabel}</span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    showState("resultsState");
+  }
+
+  function esc(s) {
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+</script>
+</body>
+</html>
