@@ -17,7 +17,7 @@ Upload a PDF and instantly see every font it uses — along with the closest equ
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/YOUR_USERNAME/pdf-font-inspector.git
+git clone https://github.com/wissob/pdf-font-inspector.git
 cd pdf-font-inspector
 
 # 2. Install dependencies
